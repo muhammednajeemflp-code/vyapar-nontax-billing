@@ -1,0 +1,398 @@
+import { daysAgoISO, toISODate } from '../utils/formatters';
+
+export const BUSINESS_INFO = {
+  name: 'Malabar General & Hardware',
+  tagline: 'Wholesale & Retail Traders',
+  phone: '+91 98470 54321',
+  address: 'Market Road, Ernakulam, Kerala - 682011',
+};
+
+export const DEFAULT_DASHBOARD_WIDGETS = {
+  todaysSales: true,
+  totalReceivables: true,
+  totalPayables: true,
+  totalStockValue: true,
+  lowStockCount: true,
+  quickActions: true,
+  lowStockAlerts: true,
+  recentTransactions: true,
+};
+
+export const createMockData = () => {
+  const today = toISODate();
+
+  const items = [
+    {
+      id: 'ITM-01',
+      name: 'Matta Rice (25 kg Bag)',
+      category: 'Groceries',
+      unit: 'Bag',
+      salePrice: 1450,
+      purchasePrice: 1280,
+      stock: 34,
+      minStock: 10,
+    },
+    {
+      id: 'ITM-02',
+      name: 'Coconut Oil (1 Ltr Bottle)',
+      category: 'Groceries',
+      unit: 'Bottle',
+      salePrice: 230,
+      purchasePrice: 195,
+      stock: 6,
+      minStock: 15,
+    },
+    {
+      id: 'ITM-03',
+      name: 'PVC Pipe 1 Inch (10 ft)',
+      category: 'Hardware',
+      unit: 'Pcs',
+      salePrice: 185,
+      purchasePrice: 145,
+      stock: 48,
+      minStock: 12,
+    },
+    {
+      id: 'ITM-04',
+      name: 'LED Bulb 12W Cool White',
+      category: 'Electrical',
+      unit: 'Pcs',
+      salePrice: 110,
+      purchasePrice: 78,
+      stock: 5,
+      minStock: 20,
+    },
+    {
+      id: 'ITM-05',
+      name: 'Asian Wall Primer (4 Ltr)',
+      category: 'Paints',
+      unit: 'Tin',
+      salePrice: 680,
+      purchasePrice: 560,
+      stock: 14,
+      minStock: 6,
+    },
+    {
+      id: 'ITM-06',
+      name: 'Refined Sugar (50 kg Sack)',
+      category: 'Groceries',
+      unit: 'Sack',
+      salePrice: 2150,
+      purchasePrice: 1980,
+      stock: 3,
+      minStock: 8,
+    },
+    {
+      id: 'ITM-07',
+      name: 'Brass Gate Valve 3/4"',
+      category: 'Plumbing',
+      unit: 'Pcs',
+      salePrice: 340,
+      purchasePrice: 270,
+      stock: 22,
+      minStock: 8,
+    },
+    {
+      id: 'ITM-08',
+      name: '3-Pin Heavy Duty Plug Top',
+      category: 'Electrical',
+      unit: 'Pcs',
+      salePrice: 75,
+      purchasePrice: 48,
+      stock: 4,
+      minStock: 15,
+    },
+  ];
+
+  // Customer positive balance = Receivable (തരാനുള്ള തുക)
+  // Supplier positive balance = Payable (amount owed to supplier)
+  const parties = [
+    {
+      id: 'PTY-01',
+      name: 'Kaveri Supermarket',
+      type: 'Customer',
+      phone: '98471 22310',
+      address: 'Edappally Junction, Kochi',
+      openingBalance: 4500,
+      balance: 12550,
+    },
+    {
+      id: 'PTY-02',
+      name: 'Arjun Builders & Contractors',
+      type: 'Customer',
+      phone: '94460 88123',
+      address: 'Bypass Road, Thrissur',
+      openingBalance: 0,
+      balance: 8400,
+    },
+    {
+      id: 'PTY-03',
+      name: 'Sreelekshmi Provision Store',
+      type: 'Customer',
+      phone: '97452 19004',
+      address: 'MG Road, Kottayam',
+      openingBalance: 2000,
+      balance: 3650,
+    },
+    {
+      id: 'PTY-04',
+      name: 'Walk-in Cash Customer',
+      type: 'Customer',
+      phone: '-',
+      address: 'Counter Sale',
+      openingBalance: 0,
+      balance: 0,
+    },
+    {
+      id: 'PTY-05',
+      name: 'Kochi Agro Mills',
+      type: 'Supplier',
+      phone: '98950 33411',
+      address: 'APMC Yard, Aluva',
+      openingBalance: 5000,
+      balance: 14200,
+    },
+    {
+      id: 'PTY-06',
+      name: 'Apex Electrical & Plumbing Co.',
+      type: 'Supplier',
+      phone: '94472 67890',
+      address: 'Broadway, Ernakulam',
+      openingBalance: 0,
+      balance: 6850,
+    },
+    {
+      id: 'PTY-07',
+      name: 'Spectrum Paints Depot',
+      type: 'Supplier',
+      phone: '98463 45120',
+      address: 'Vyttila Hub, Kochi',
+      openingBalance: 0,
+      balance: 0,
+    },
+  ];
+
+  const salesInvoices = [
+    {
+      id: 'INV-1005',
+      date: today,
+      partyId: 'PTY-01',
+      partyName: 'Kaveri Supermarket',
+      items: [
+        { itemId: 'ITM-01', name: 'Matta Rice (25 kg Bag)', unit: 'Bag', qty: 6, rate: 1450, amount: 8700 },
+        { itemId: 'ITM-02', name: 'Coconut Oil (1 Ltr Bottle)', unit: 'Bottle', qty: 10, rate: 230, amount: 2300 },
+      ],
+      discount: 200,
+      total: 10800,
+      paid: 2750,
+      balance: 8050,
+      paymentMode: 'UPI',
+      status: 'Partial',
+      notes: 'Evening delivery slot',
+    },
+    {
+      id: 'INV-1004',
+      date: today,
+      partyId: 'PTY-04',
+      partyName: 'Walk-in Cash Customer',
+      items: [
+        { itemId: 'ITM-04', name: 'LED Bulb 12W Cool White', unit: 'Pcs', qty: 8, rate: 110, amount: 880 },
+        { itemId: 'ITM-08', name: '3-Pin Heavy Duty Plug Top', unit: 'Pcs', qty: 4, rate: 75, amount: 300 },
+      ],
+      discount: 0,
+      total: 1180,
+      paid: 1180,
+      balance: 0,
+      paymentMode: 'Cash',
+      status: 'Paid',
+      notes: 'Counter bill',
+    },
+    {
+      id: 'INV-1003',
+      date: daysAgoISO(2),
+      partyId: 'PTY-02',
+      partyName: 'Arjun Builders & Contractors',
+      items: [
+        { itemId: 'ITM-03', name: 'PVC Pipe 1 Inch (10 ft)', unit: 'Pcs', qty: 24, rate: 185, amount: 4440 },
+        { itemId: 'ITM-05', name: 'Asian Wall Primer (4 Ltr)', unit: 'Tin', qty: 6, rate: 680, amount: 4080 },
+        { itemId: 'ITM-07', name: 'Brass Gate Valve 3/4"', unit: 'Pcs', qty: 6, rate: 340, amount: 2040 },
+      ],
+      discount: 160,
+      total: 10400,
+      paid: 2000,
+      balance: 8400,
+      paymentMode: 'Credit',
+      status: 'Partial',
+      notes: 'Site delivery - Block B',
+    },
+    {
+      id: 'INV-1002',
+      date: daysAgoISO(5),
+      partyId: 'PTY-03',
+      partyName: 'Sreelekshmi Provision Store',
+      items: [
+        { itemId: 'ITM-06', name: 'Refined Sugar (50 kg Sack)', unit: 'Sack', qty: 2, rate: 2150, amount: 4300 },
+        { itemId: 'ITM-02', name: 'Coconut Oil (1 Ltr Bottle)', unit: 'Bottle', qty: 10, rate: 230, amount: 2300 },
+      ],
+      discount: 100,
+      total: 6500,
+      paid: 4850,
+      balance: 1650,
+      paymentMode: 'Bank Transfer',
+      status: 'Partial',
+      notes: '',
+    },
+    {
+      id: 'INV-1001',
+      date: daysAgoISO(9),
+      partyId: 'PTY-01',
+      partyName: 'Kaveri Supermarket',
+      items: [
+        { itemId: 'ITM-01', name: 'Matta Rice (25 kg Bag)', unit: 'Bag', qty: 5, rate: 1450, amount: 7250 },
+      ],
+      discount: 0,
+      total: 7250,
+      paid: 7250,
+      balance: 0,
+      paymentMode: 'UPI',
+      status: 'Paid',
+      notes: '',
+    },
+  ];
+
+  const salesReturns = [
+    {
+      id: 'SR-201',
+      date: daysAgoISO(1),
+      partyId: 'PTY-02',
+      partyName: 'Arjun Builders & Contractors',
+      refNo: 'INV-1003',
+      items: [
+        { itemId: 'ITM-03', name: 'PVC Pipe 1 Inch (10 ft)', unit: 'Pcs', qty: 2, rate: 185, amount: 370 },
+      ],
+      discount: 0,
+      total: 370,
+      paid: 370,
+      balance: 0,
+      paymentMode: 'Credit Adjust',
+      status: 'Settled',
+      notes: '2 pipes returned due to size change',
+    },
+  ];
+
+  const paymentsIn = [
+    {
+      id: 'PIN-302',
+      date: daysAgoISO(1),
+      partyId: 'PTY-03',
+      partyName: 'Sreelekshmi Provision Store',
+      amount: 3000,
+      paymentMode: 'UPI',
+      notes: 'Part payment against previous dues',
+    },
+    {
+      id: 'PIN-301',
+      date: daysAgoISO(4),
+      partyId: 'PTY-01',
+      partyName: 'Kaveri Supermarket',
+      amount: 5000,
+      paymentMode: 'Bank Transfer',
+      notes: 'NEFT Ref #893201',
+    },
+  ];
+
+  const purchaseEntries = [
+    {
+      id: 'PUR-503',
+      date: daysAgoISO(1),
+      partyId: 'PTY-05',
+      partyName: 'Kochi Agro Mills',
+      items: [
+        { itemId: 'ITM-01', name: 'Matta Rice (25 kg Bag)', unit: 'Bag', qty: 15, rate: 1280, amount: 19200 },
+      ],
+      discount: 0,
+      total: 19200,
+      paid: 10000,
+      balance: 9200,
+      paymentMode: 'Bank Transfer',
+      status: 'Partial',
+      notes: 'Weekly rice stock',
+    },
+    {
+      id: 'PUR-502',
+      date: daysAgoISO(4),
+      partyId: 'PTY-06',
+      partyName: 'Apex Electrical & Plumbing Co.',
+      items: [
+        { itemId: 'ITM-03', name: 'PVC Pipe 1 Inch (10 ft)', unit: 'Pcs', qty: 30, rate: 145, amount: 4350 },
+        { itemId: 'ITM-07', name: 'Brass Gate Valve 3/4"', unit: 'Pcs', qty: 15, rate: 270, amount: 4050 },
+      ],
+      discount: 150,
+      total: 8250,
+      paid: 1400,
+      balance: 6850,
+      paymentMode: 'Credit',
+      status: 'Partial',
+      notes: '',
+    },
+    {
+      id: 'PUR-501',
+      date: daysAgoISO(8),
+      partyId: 'PTY-07',
+      partyName: 'Spectrum Paints Depot',
+      items: [
+        { itemId: 'ITM-05', name: 'Asian Wall Primer (4 Ltr)', unit: 'Tin', qty: 10, rate: 560, amount: 5600 },
+      ],
+      discount: 0,
+      total: 5600,
+      paid: 5600,
+      balance: 0,
+      paymentMode: 'Cash',
+      status: 'Paid',
+      notes: 'Paid on delivery',
+    },
+  ];
+
+  const purchaseReturns = [
+    {
+      id: 'PR-601',
+      date: daysAgoISO(3),
+      partyId: 'PTY-06',
+      partyName: 'Apex Electrical & Plumbing Co.',
+      refNo: 'PUR-502',
+      items: [
+        { itemId: 'ITM-07', name: 'Brass Gate Valve 3/4"', unit: 'Pcs', qty: 1, rate: 270, amount: 270 },
+      ],
+      discount: 0,
+      total: 270,
+      paid: 270,
+      balance: 0,
+      paymentMode: 'Credit Adjust',
+      status: 'Settled',
+      notes: 'Defective thread returned',
+    },
+  ];
+
+  const paymentsOut = [
+    {
+      id: 'POUT-701',
+      date: daysAgoISO(2),
+      partyId: 'PTY-05',
+      partyName: 'Kochi Agro Mills',
+      amount: 4500,
+      paymentMode: 'UPI',
+      notes: 'Advance settlement',
+    },
+  ];
+
+  return {
+    items,
+    parties,
+    salesInvoices,
+    salesReturns,
+    paymentsIn,
+    purchaseEntries,
+    purchaseReturns,
+    paymentsOut,
+  };
+};
