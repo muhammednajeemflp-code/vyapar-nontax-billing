@@ -67,6 +67,20 @@ export default function Dashboard() {
   const monthInvoices = data.salesInvoices.filter((inv) => isSameMonth(inv.date, today));
   const todaySalesTotal = todayInvoices.reduce((sum, inv) => sum + inv.total, 0);
   const monthSalesTotal = monthInvoices.reduce((sum, inv) => sum + inv.total, 0);
+  const recentSalesDays = Array.from({ length: 7 }, (_, index) => {
+    const day = new Date();
+    day.setDate(day.getDate() - (6 - index));
+    const isoDate = toISODate(day);
+    return {
+      date: isoDate,
+      label: day.toLocaleDateString('en-IN', { weekday: 'short' }),
+      total: data.salesInvoices
+        .filter((invoice) => invoice.date === isoDate)
+        .reduce((sum, invoice) => sum + invoice.total, 0),
+    };
+  });
+  const recentSalesTotal = recentSalesDays.reduce((sum, day) => sum + day.total, 0);
+  const maxDailySales = Math.max(1, ...recentSalesDays.map((day) => day.total));
 
   const customersWithDues = data.parties.filter((p) => p.type === 'Customer' && p.balance > 0);
   const totalReceivables = customersWithDues.reduce((sum, p) => sum + p.balance, 0);
@@ -471,6 +485,71 @@ export default function Dashboard() {
             </div>
           )}
         </div>
+      )}
+
+      {widgets.todaysSales && (
+        <section className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5">
+          <div className="xl:col-span-8 bg-white rounded-xl border border-slate-200/80 shadow-sm p-5">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">Sales Trend</h2>
+                <p className="text-xs text-slate-500 mt-1">Daily sales for the last seven days</p>
+              </div>
+              <div className="text-right">
+                <p className="text-lg font-bold text-slate-900 tabular-nums">
+                  {formatCurrency(recentSalesTotal)}
+                </p>
+                <p className="text-[11px] text-slate-500">Last 7 days</p>
+              </div>
+            </div>
+
+            <div
+              role="img"
+              aria-label="Daily sales totals for the last seven days"
+              className="mt-5 grid grid-cols-7 gap-2 sm:gap-4 items-end h-40"
+            >
+              {recentSalesDays.map((day) => (
+                <div key={day.date} className="h-full min-w-0 flex flex-col items-center justify-end gap-2">
+                  <span className="text-[10px] text-slate-500 tabular-nums truncate max-w-full">
+                    {day.total > 0 ? formatCurrency(day.total) : ''}
+                  </span>
+                  <div className="w-full max-w-10 h-24 flex items-end">
+                    <div
+                      className="w-full rounded-t-md bg-blue-500 transition-all"
+                      style={{
+                        height: `${day.total > 0 ? Math.max(8, (day.total / maxDailySales) * 100) : 3}%`,
+                      }}
+                    />
+                  </div>
+                  <span className="text-[10px] font-medium text-slate-500">{day.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="xl:col-span-4 bg-white rounded-xl border border-slate-200/80 shadow-sm p-5">
+            <h2 className="text-sm font-semibold text-slate-900">Quick Links</h2>
+            <p className="text-xs text-slate-500 mt-1">Open common business sections</p>
+            <div className="grid grid-cols-2 gap-2 mt-4">
+              {[
+                { label: 'Sales bills', page: 'sales-list', icon: ReceiptText },
+                { label: 'Reports', page: 'reports', icon: TrendingUp },
+                { label: 'Parties', page: 'parties', icon: ArrowDownLeft },
+                { label: 'Inventory', page: 'stock-inventory', icon: Package },
+              ].map(({ label, page, icon: Icon }) => (
+                <button
+                  key={page}
+                  type="button"
+                  onClick={() => navigateTo(page)}
+                  className="min-h-20 flex flex-col items-start justify-between gap-3 p-3 rounded-lg border border-slate-200 text-left hover:border-blue-300 hover:bg-blue-50/50 transition-colors"
+                >
+                  <Icon className="h-4 w-4 text-blue-600" />
+                  <span className="text-xs font-semibold text-slate-700">{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
       )}
 
       {/* Lower Grid: Low Stock Alerts + Recent Transactions */}
