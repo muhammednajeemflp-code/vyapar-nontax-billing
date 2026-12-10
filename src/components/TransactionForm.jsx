@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { Plus, Trash2, Search, CheckCircle2, Printer, CreditCard, Banknote } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { formatCurrency, toISODate } from '../utils/formatters';
@@ -37,6 +37,8 @@ export default function TransactionForm({
   const [paymentMode,  setPaymentMode]  = useState(isReturn ? 'Credit Adjust' : 'Cash');
   const [isCreditMode, setIsCreditMode] = useState(false); // Credit / Cash toggle
   const [itemSearch,   setItemSearch]   = useState('');
+  const [activeItemRow, setActiveItemRow] = useState(null);
+  const itemInputRefs = useRef([]);
   const [discount,     setDiscount]     = useState(0);
   const [discountPct,  setDiscountPct]  = useState(0);
   const [paidAmount,   setPaidAmount]   = useState('');
@@ -44,14 +46,19 @@ export default function TransactionForm({
   const [error,        setError]        = useState('');
 
   /* ── line items ───────────────────────────────────────── */
-  const [lineItems, setLineItems] = useState(() => {
-    // Start with two empty rows like Vyapar
-    return [emptyRow(data.items[0], priceField), emptyRow(data.items[1] || data.items[0], priceField)];
-  });
+  const [lineItems, setLineItems] = useState(() => [emptyRow(), emptyRow()]);
 
-  function emptyRow(item, pf) {
-    if (!item) return { itemId: '', name: '', unit: 'Pcs', qty: '', rate: '', discPct: 0, amount: 0 };
-    return { itemId: item.id, name: item.name, unit: item.unit, qty: '', rate: item[pf], discPct: 0, amount: 0 };
+  function emptyRow() {
+    return {
+      itemId: '',
+      name: '',
+      location: 'Main',
+      unit: 'Pcs',
+      qty: '',
+      rate: '',
+      discPct: 0,
+      amount: 0,
+    };
   }
 
   /* ── item search ──────────────────────────────────────── */
@@ -59,7 +66,7 @@ export default function TransactionForm({
     const q = itemSearch.trim().toLowerCase();
     if (!q) return [];
     return data.items
-      .filter((it) => it.name.toLowerCase().includes(q) || it.category.toLowerCase().includes(q))
+      .filter((it) => it.name.toLowerCase().includes(q) || it.category?.toLowerCase().includes(q))
       .slice(0, 8);
   }, [data.items, itemSearch]);
 
@@ -72,26 +79,58 @@ export default function TransactionForm({
   const balanceDue  = Math.max(0, netTotal - numericPaid);
 
   /* ── handlers ─────────────────────────────────────────── */
-  const addSpecificItem = (item) => {
+  const applyItemToRow = (row, item) => {
+    const qty = Number(row.qty) > 0 ? Number(row.qty) : 1;
+    const rate = Number(item[priceField]) || 0;
+    const discPct = Math.min(100, Math.max(0, Number(row.discPct) || 0));
+    const gross = qty * rate;
+    const amount = gross - (gross * discPct) / 100;
+    return {
+      ...row,
+      itemId: item.id,
+      name: item.name,
+      location: row.location || 'Main',
+      unit: item.unit || 'Pcs',
+      qty,
+      rate,
+      discPct,
+      amount,
+    };
+  };
+
+  const selectItemForRow = (index, item, advance = false) => {
     setLineItems((prev) => {
-      const idx = prev.findIndex((r) => r.itemId === item.id);
-      if (idx >= 0) {
-        return prev.map((r, i) => {
-          if (i !== idx) return r;
-          const qty  = Number(r.qty || 0) + 1;
-          const disc = Number(r.discPct || 0);
-          const base = qty * Number(r.rate);
-          return { ...r, qty, amount: base - (base * disc) / 100 };
-        });
+      const next = prev.map((row, rowIndex) =>
+        rowIndex === index ? applyItemToRow(row, item) : row
+      );
+      const nextRow = next[index + 1];
+      if (advance && (!nextRow || nextRow.itemId || nextRow.name.trim())) {
+        next.splice(index + 1, 0, emptyRow());
       }
-      const rate = item[priceField];
-      return [...prev, { itemId: item.id, name: item.name, unit: item.unit, qty: 1, rate, discPct: 0, amount: rate }];
+      return next;
     });
     setItemSearch('');
+    setActiveItemRow(null);
+    if (advance) {
+      setTimeout(() => itemInputRefs.current[index + 1]?.focus(), 0);
+    }
   };
 
   const addBlankRow = () =>
-    setLineItems((prev) => [...prev, { itemId: '', name: '', unit: 'Pcs', qty: '', rate: '', discPct: 0, amount: 0 }]);
+    setLineItems((prev) => [...prev, emptyRow()]);
+
+  const handleItemKeyDown = (e, index) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+
+    const query = itemSearch.trim().toLowerCase();
+    if (!query) return;
+
+    const item =
+      matchingCatalogItems.find((candidate) => candidate.name.toLowerCase() === query) ||
+      matchingCatalogItems[0];
+    if (item) selectItemForRow(index, item, true);
+  };
 
   const updateRow = (index, field, value) => {
     setLineItems((prev) =>
@@ -141,6 +180,7 @@ export default function TransactionForm({
       refNo:       refNo.trim() || undefined,
       items: validLines.map((li) => ({
         itemId: li.itemId, name: li.name, unit: li.unit,
+        location: li.location,
         qty:    Number(li.qty),
         rate:   Number(li.rate),
         discPct: Number(li.discPct || 0),
@@ -158,7 +198,9 @@ export default function TransactionForm({
     // Reset
     setDiscount(0); setDiscountPct(0); setPaidAmount(''); setNotes(''); setRefNo('');
     setBillingName(''); setPhone('');
-    setLineItems([emptyRow(data.items[0], priceField), emptyRow(data.items[1] || data.items[0], priceField)]);
+    setItemSearch('');
+    setActiveItemRow(null);
+    setLineItems([emptyRow(), emptyRow()]);
 
     if (shouldPrint && created) openPrintModal(created, title);
     if (onSuccess) onSuccess(created);
@@ -261,8 +303,8 @@ export default function TransactionForm({
           </div>
         </div>
 
-        {/* ── Second row: Payment mode + Item Search + Ref ── */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {/* ── Second row: Payment mode + Reference ── */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 max-w-2xl gap-3">
           {!isCreditMode && (
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">Payment Mode</label>
@@ -280,47 +322,6 @@ export default function TransactionForm({
             </div>
           )}
 
-          {/* Quick item search */}
-          <div className="relative sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-600 mb-1">Quick Add Item (Search)</label>
-            <div className="relative">
-              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={itemSearch}
-                onChange={(e) => setItemSearch(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key !== 'Enter') return;
-                  e.preventDefault();
-                  const query = itemSearch.trim().toLowerCase();
-                  const item =
-                    matchingCatalogItems.find((candidate) => candidate.name.toLowerCase() === query) ||
-                    matchingCatalogItems[0];
-                  if (item) addSpecificItem(item);
-                }}
-                placeholder="Type item name to add to bill..."
-                className="w-full pl-8 pr-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500"
-              />
-            </div>
-            {matchingCatalogItems.length > 0 && (
-              <div className="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl z-30 divide-y divide-slate-100 max-h-56 overflow-y-auto">
-                {matchingCatalogItems.map((it) => (
-                  <button
-                    key={it.id}
-                    type="button"
-                    onClick={() => addSpecificItem(it)}
-                    className="w-full px-3 py-2 text-left hover:bg-blue-50 flex items-center justify-between gap-2 text-xs"
-                  >
-                    <span className="font-medium text-slate-900 truncate">{it.name}</span>
-                    <span className="text-slate-500 shrink-0 tabular-nums">
-                      ₹{it[priceField]} · Stock: {it.stock} {it.unit}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
           {allowRefNo && (
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">Original Bill Ref</label>
@@ -335,7 +336,7 @@ export default function TransactionForm({
           )}
         </div>
 
-        {/* ── Vyapar-style Line Items Table ── */}
+        {/* ── Line items ── */}
         <div>
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Items</span>
@@ -349,59 +350,105 @@ export default function TransactionForm({
           </div>
 
           <div className="border border-slate-200 rounded-lg overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[640px]">
+            <table className="w-full text-left border-collapse min-w-[900px]">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  <th className="py-2.5 px-3 w-6 text-center">#</th>
-                  <th className="py-2.5 px-3 min-w-[200px]">ITEM</th>
-                  <th className="py-2.5 px-3 w-20">QTY</th>
-                  <th className="py-2.5 px-3 w-20">UNIT</th>
-                  <th className="py-2.5 px-3 w-32">PRICE/UNIT (₹)</th>
+                  <th className="py-2.5 px-2 w-10 text-center">#</th>
+                  <th className="py-2.5 px-3 min-w-[240px]">ITEM</th>
+                  <th className="py-2.5 px-3 w-28">LOCATION</th>
+                  <th className="py-2.5 px-3 w-20 text-right">QTY</th>
+                  <th className="py-2.5 px-3 w-24">UNIT</th>
+                  <th className="py-2.5 px-3 w-32 text-right">PRICE/UNIT</th>
                   <th className="py-2.5 px-3 w-20 text-center">DISC %</th>
-                  <th className="py-2.5 px-3 w-32 text-right">AMOUNT (₹)</th>
+                  <th className="py-2.5 px-3 w-32 text-right">AMOUNT</th>
                   <th className="py-2.5 px-2 w-8"></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-200">
                 {lineItems.map((row, idx) => (
-                  <tr key={idx} className="hover:bg-blue-50/30 transition-colors">
+                  <tr key={idx} className={`${idx === 0 ? 'bg-blue-50/50' : 'bg-white'} hover:bg-blue-50/30 transition-colors`}>
                     {/* # */}
-                    <td className="px-3 py-2 text-xs text-slate-400 text-center">{idx + 1}</td>
+                    <td className="px-2 py-2 text-xs text-slate-400 text-center">{idx === 0 ? '⚡' : idx}</td>
 
                     {/* ITEM */}
-                    <td className="p-2">
-                      <select
-                        value={row.itemId}
-                        onChange={(e) => updateRow(idx, 'itemId', e.target.value)}
-                        className="w-full px-2 py-1.5 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:border-blue-500"
-                      >
-                        <option value="">-- Select Item --</option>
-                        {data.items.map((it) => (
-                          <option key={it.id} value={it.id}>
-                            {it.name}
-                          </option>
-                        ))}
-                      </select>
+                    <td className="p-1.5 relative">
+                      <div className="relative">
+                        <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          ref={(element) => { itemInputRefs.current[idx] = element; }}
+                          type="text"
+                          value={activeItemRow === idx ? itemSearch : row.name}
+                          onFocus={() => {
+                            setActiveItemRow(idx);
+                            setItemSearch(row.name || '');
+                          }}
+                          onChange={(e) => {
+                            const value = e.target.value;
+                            setActiveItemRow(idx);
+                            setItemSearch(value);
+                            setLineItems((prev) => prev.map((line, lineIndex) => (
+                              lineIndex === idx
+                                ? { ...line, itemId: '', name: value, rate: '', amount: 0 }
+                                : line
+                            )));
+                          }}
+                          onKeyDown={(e) => handleItemKeyDown(e, idx)}
+                          placeholder="Type or select an item..."
+                          aria-label={`Item ${idx + 1}`}
+                          aria-autocomplete="list"
+                          className="w-full pl-8 pr-2 py-1.5 text-xs bg-transparent focus:bg-white border border-transparent focus:border-blue-400 rounded focus:outline-none text-slate-800 font-medium"
+                        />
+                        {activeItemRow === idx && itemSearch.trim() && (
+                          <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-lg shadow-xl z-40 max-h-56 overflow-y-auto divide-y divide-slate-100">
+                            {matchingCatalogItems.length === 0 ? (
+                              <div className="px-3 py-2.5 text-xs text-slate-400">No matching items.</div>
+                            ) : matchingCatalogItems.map((item) => (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => selectItemForRow(idx, item)}
+                                className="w-full px-3 py-2 text-left hover:bg-blue-50 flex items-center justify-between gap-2 text-xs"
+                              >
+                                <span className="font-medium text-slate-800 truncate">{item.name}</span>
+                                <span className="text-[11px] text-slate-500 shrink-0 tabular-nums">
+                                  ₹{item[priceField]} · Stock: {item.stock} {item.unit}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </td>
+
+                    {/* LOCATION */}
+                    <td className="p-1.5">
+                      <input
+                        type="text"
+                        value={row.location}
+                        onChange={(e) => updateRow(idx, 'location', e.target.value)}
+                        placeholder="Main"
+                        className="w-full px-2 py-1.5 text-xs bg-transparent focus:bg-white border border-transparent focus:border-blue-400 rounded focus:outline-none"
+                      />
                     </td>
 
                     {/* QTY */}
-                    <td className="p-2">
+                    <td className="p-1.5">
                       <input
                         type="number"
                         min="0"
                         value={row.qty}
                         onChange={(e) => updateRow(idx, 'qty', e.target.value)}
                         placeholder="0"
-                        className="w-full px-2 py-1.5 text-sm bg-white border border-slate-300 rounded-md tabular-nums focus:outline-none focus:border-blue-500 text-center"
+                        className="w-full px-2 py-1.5 text-xs bg-transparent focus:bg-white border border-transparent focus:border-blue-400 rounded focus:outline-none tabular-nums text-right"
                       />
                     </td>
 
                     {/* UNIT */}
-                    <td className="p-2">
+                    <td className="p-1.5">
                       <select
                         value={row.unit}
                         onChange={(e) => updateRow(idx, 'unit', e.target.value)}
-                        className="w-full px-2 py-1.5 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:border-blue-500"
+                        className="w-full px-1.5 py-1.5 text-xs bg-transparent focus:bg-white border border-transparent focus:border-blue-400 rounded focus:outline-none"
                       >
                         {['Pcs', 'Kg', 'L', 'Box', 'Bag', 'Nos', 'Mtr', 'Set'].map((u) => (
                           <option key={u} value={u}>{u}</option>
@@ -410,19 +457,19 @@ export default function TransactionForm({
                     </td>
 
                     {/* PRICE/UNIT */}
-                    <td className="p-2">
+                    <td className="p-1.5">
                       <input
                         type="number"
                         min="0"
                         value={row.rate}
                         onChange={(e) => updateRow(idx, 'rate', e.target.value)}
                         placeholder="0.00"
-                        className="w-full px-2 py-1.5 text-sm bg-white border border-slate-300 rounded-md tabular-nums focus:outline-none focus:border-blue-500 text-right"
+                        className="w-full px-2 py-1.5 text-xs bg-transparent focus:bg-white border border-transparent focus:border-blue-400 rounded focus:outline-none tabular-nums text-right"
                       />
                     </td>
 
                     {/* DISC % */}
-                    <td className="p-2">
+                    <td className="p-1.5">
                       <input
                         type="number"
                         min="0"
@@ -430,17 +477,17 @@ export default function TransactionForm({
                         value={row.discPct}
                         onChange={(e) => updateRow(idx, 'discPct', e.target.value)}
                         placeholder="0"
-                        className="w-full px-2 py-1.5 text-sm bg-white border border-slate-300 rounded-md tabular-nums focus:outline-none focus:border-blue-500 text-center"
+                        className="w-full px-2 py-1.5 text-xs bg-transparent focus:bg-white border border-transparent focus:border-blue-400 rounded focus:outline-none tabular-nums text-center"
                       />
                     </td>
 
                     {/* AMOUNT */}
-                    <td className="p-2 text-right font-semibold text-sm text-slate-900 tabular-nums pr-3">
+                    <td className="p-2 text-right font-semibold text-xs text-slate-900 tabular-nums pr-3">
                       {row.amount > 0 ? formatCurrency(row.amount) : '—'}
                     </td>
 
                     {/* Delete */}
-                    <td className="p-2 text-center">
+                    <td className="p-1.5 text-center">
                       <button
                         type="button"
                         onClick={() => removeRow(idx)}
@@ -455,7 +502,7 @@ export default function TransactionForm({
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-slate-200 bg-slate-50">
-                  <td colSpan={4} className="px-3 py-2 text-xs font-semibold uppercase text-slate-500">
+                  <td colSpan={5} className="px-3 py-2 text-xs font-semibold uppercase text-slate-500">
                     Total
                   </td>
                   <td className="px-3 py-2"></td>
