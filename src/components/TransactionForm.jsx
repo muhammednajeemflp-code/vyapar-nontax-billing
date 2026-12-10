@@ -289,6 +289,15 @@ export default function TransactionForm({
                 type="text"
                 value={itemSearch}
                 onChange={(e) => setItemSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return;
+                  e.preventDefault();
+                  const query = itemSearch.trim().toLowerCase();
+                  const item =
+                    matchingCatalogItems.find((candidate) => candidate.name.toLowerCase() === query) ||
+                    matchingCatalogItems[0];
+                  if (item) addSpecificItem(item);
+                }}
                 placeholder="Type item name to add to bill..."
                 className="w-full pl-8 pr-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500"
               />
